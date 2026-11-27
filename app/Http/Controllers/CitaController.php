@@ -6,42 +6,39 @@ use App\Models\Cita;
 use App\Models\Servicio;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
 use App\Models\Usuario;
 
 class CitaController extends Controller
 {
-    public function crear($id)
-    {
-        $servicio = Servicio::findOrFail($id);
-        return view('citas.crear', compact('servicio'));
+    public function guardar(Request $request)
+{
+    $validated = $request->validate([
+        'fecha' => 'required|date',
+        'hora' => 'required',
+        'servicio_id' => 'required|exists:servicios,id',
+    ]);
+
+    $usuarioId = Auth::id() ?? session('user_id');
+
+    if (!$usuarioId) {
+        return redirect()->route('login')->with('error', 'Debes iniciar sesión para agendar.');
     }
 
-    public function guardar(Request $request)
-    {
-        $validated = $request->validate([
-            'fecha' => 'required|date',
-            'hora' => 'required',
-            'servicio_id' => 'required|exists:servicios,id',
-        ]);
+    $servicio = Servicio::findOrFail($validated['servicio_id']);
 
-        $usuarioId = Auth::id() ?? session('user_id');
-
-        if (!$usuarioId) {
-            return redirect()->route('login')->with('error', 'Debes iniciar sesión para agendar.');
-        }
-
-        Cita::create([
-            'usuarioid' => $usuarioId,
-            'servicioid' => $validated['servicio_id'],
-            'fecha' => $validated['fecha'],
-            'hora' => $validated['hora'],
-            'estado' => 'Pendiente',
-        ]);
+    $cita = Cita::create([
+        'fecha' => $validated['fecha'],
+        'hora' => $validated['hora'],
+        'usuarioId' => $usuarioId,
+        'total' => $servicio->precio ?? 0,
+        'estado' => 'Pendiente',
+    ]);
 
         return redirect()->route('citas.crear', $validated['servicio_id'])
-            ->with('exito', '¡Cita agendada y horario reservado con éxito!');
-    }
+        ->with('exito', '¡Cita agendada y horario reservado con éxito!');
+}
 
     public function indexCliente()
     {
@@ -64,7 +61,7 @@ class CitaController extends Controller
         ? $inicio->copy()->endOfWeek()
         : $inicio->copy();
 
-    $citas = Cita::with(['usuario', 'servicio'])
+    $citas = Cita::with(['usuario', 'servicios'])
         ->whereBetween('fecha', [$inicio->toDateString(), $fin->toDateString()])
         ->orderBy('fecha', 'asc')
         ->orderBy('hora', 'asc')
@@ -72,13 +69,11 @@ class CitaController extends Controller
 
     $citasHoy = Cita::whereDate('fecha', date('Y-m-d'))->count();
 
-    $ingresosEstimados = Cita::with('servicio')
-        ->whereBetween('fecha', [$inicio->toDateString(), $fin->toDateString()])
+    $ingresosEstimados = Cita::whereBetween('fecha', [$inicio->toDateString(), $fin->toDateString()])
         ->where(function ($q) {
             $q->whereNull('estado')->orWhere('estado', '!=', 'Cancelada');
         })
-        ->get()
-        ->sum(fn($cita) => $cita->servicio->precio ?? 0);
+        ->sum('total');
 
     $totalClientes = Usuario::where('admin', 0)->count();
     $usuarios = Usuario::orderBy('id', 'desc')->get();
@@ -98,6 +93,18 @@ class CitaController extends Controller
         'horariosDisponibles'
     ));
 }
+
+    public function guardarDisponibilidad(Request $request)
+    {
+        $request->validate([
+            'horas' => 'nullable|array',
+            'horas.*' => 'string',
+        ]);
+
+        session(['admin_horarios' => $request->input('horas', [])]);
+
+        return redirect()->back()->with('exito', 'Disponibilidad horaria actualizada.');
+    }
 
     public function actualizarEstado(Request $request, $id)
     {
