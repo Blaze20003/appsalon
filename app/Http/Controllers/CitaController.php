@@ -32,8 +32,8 @@ class CitaController extends Controller
         }
 
         Cita::create([
-            'usuario_id' => $usuarioId,
-            'servicio_id' => $validated['servicio_id'],
+            'usuarioid' => $usuarioId,
+            'servicioid' => $validated['servicio_id'],
             'fecha' => $validated['fecha'],
             'hora' => $validated['hora'],
             'estado' => 'Pendiente',
@@ -47,7 +47,7 @@ class CitaController extends Controller
     {
         $usuarioId = Auth::id() ?? session('user_id');
         $citas = Cita::with('servicio')
-            ->where('usuario_id', $usuarioId)
+            ->where('usuarioid', $usuarioId)
             ->orderBy('fecha', 'desc')
             ->get();
 
@@ -128,7 +128,7 @@ class CitaController extends Controller
     public function update(Request $request, $id)
     {
         $request->validate([
-            'servicio_id' => 'required|exists:servicios,id',
+            'servicioid' => 'required|exists:servicios,id',
             'fecha' => 'required|date',
             'hora' => 'required',
             'estado' => 'required|in:Confirmada,Pendiente,Completada,Cancelada',
@@ -136,7 +136,7 @@ class CitaController extends Controller
 
         $cita = Cita::findOrFail($id);
         $cita->update([
-            'servicio_id' => $request->servicio_id,
+            'servicioid' => $request->servicioid,
             'fecha' => $request->fecha,
             'hora' => $request->hora,
             'estado' => $request->estado,

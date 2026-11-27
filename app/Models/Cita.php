@@ -5,22 +5,31 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
-class Cita extends Model
-{
+class Cita extends Model 
+{ 
+
     use HasFactory;
 
-    protected $fillable = ['usuario_id', 'servicio_id', 'fecha', 'hora'];
+    protected $table = 'citas';
 
-    // Relación con el usuario/cliente
+    public const UPDATED_AT = null;
+
+    protected $fillable = [
+        'fecha',
+        'hora',
+        'usuarioId',
+        'total',
+        'estado',
+    ];
+
     public function usuario()
     {
-        return $this->belongsTo(User::class, 'usuario_id');
+        return $this->belongsTo(Usuario::class, 'usuarioId');
     }
 
-    // Relación con el servicio
-    public function servicio()
+    public function servicios()
     {
-        return $this->belongsTo(Servicio::class, 'servicio_id');
+        return $this->belongsToMany(Servicio::class, 'citasservicios', 'citaId', 'servicioId');
     }
 }
 
