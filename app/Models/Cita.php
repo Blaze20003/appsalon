@@ -24,7 +24,7 @@ class Cita extends Model
     }
 }
 
-class Cita extends Model
+
 {
     //
 }

@@ -94,7 +94,6 @@ class AuthController extends Controller
     }
 }
 
-abstract class Controller
-{
+{ 
     //
 }
