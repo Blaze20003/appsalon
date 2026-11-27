@@ -55,16 +55,49 @@ class CitaController extends Controller
     }
 
     public function indexAdmin(Request $request)
-    {
-        $fechaFiltro = $request->get('fecha', date('Y-m-d'));
+{
+    $fechaFiltro = $request->get('fecha', date('Y-m-d'));
+    $vistaAgenda = $request->get('vista', 'dia');
 
-        $citas = Cita::with(['usuario', 'servicio'])
-            ->whereDate('fecha', $fechaFiltro)
-            ->orderBy('hora', 'asc')
-            ->get();
+    $inicio = Carbon::parse($fechaFiltro);
+    $fin = $vistaAgenda === 'semana'
+        ? $inicio->copy()->endOfWeek()
+        : $inicio->copy();
 
-        return view('citas.admin', compact('citas', 'fechaFiltro'));
-    }
+    $citas = Cita::with(['usuario', 'servicio'])
+        ->whereBetween('fecha', [$inicio->toDateString(), $fin->toDateString()])
+        ->orderBy('fecha', 'asc')
+        ->orderBy('hora', 'asc')
+        ->get();
+
+    $citasHoy = Cita::whereDate('fecha', date('Y-m-d'))->count();
+
+    $ingresosEstimados = Cita::with('servicio')
+        ->whereBetween('fecha', [$inicio->toDateString(), $fin->toDateString()])
+        ->where(function ($q) {
+            $q->whereNull('estado')->orWhere('estado', '!=', 'Cancelada');
+        })
+        ->get()
+        ->sum(fn($cita) => $cita->servicio->precio ?? 0);
+
+    $totalClientes = Usuario::where('admin', 0)->count();
+    $usuarios = Usuario::orderBy('id', 'desc')->get();
+
+    $horariosDisponibles = session('admin_horarios', [
+        '09:00', '10:00', '11:00', '14:00', '15:00', '16:00'
+    ]);
+
+    return view('citas.admin', compact(
+        'citas',
+        'fechaFiltro',
+        'vistaAgenda',
+        'citasHoy',
+        'ingresosEstimados',
+        'totalClientes',
+        'usuarios',
+        'horariosDisponibles'
+    ));
+}
 
     public function actualizarEstado(Request $request, $id)
     {
