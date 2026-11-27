@@ -48,7 +48,7 @@
 
                     <div class="d-grid gap-2 mt-4">
                         <button type="submit" class="btn btn-dark py-2 rounded-pill fw-bold">Confirmar Reserva de Cita</button>
-                        <a href="{{ route('servicios.index') }}" class="btn btn-outline-secondary py-2 rounded-pill">Volver al Catálogo</a>
+                        <a href="{{ route('servicios.index') }}" class="btn btn-outline-secondary py-2 rounded-pill">Volver al Catálogo</a> 
                     </div>
                 </form>
             </div>
