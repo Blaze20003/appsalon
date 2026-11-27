@@ -40,6 +40,10 @@ class AuthController extends Controller
                 'user_admin' => $usuario->admin
             ]);
 
+            if ((int) $usuario->admin === 1) {
+                return redirect()->route('citas.admin')->with('exito', '¡Bienvenido al panel, ' . $usuario->nombre . '!');
+            }
+
             return redirect()->route('servicios.index')->with('exito', '¡Bienvenido de nuevo, ' . $usuario->nombre . '!');
         }
 
