@@ -269,6 +269,17 @@ class CitaController extends Controller
         return redirect()->route('citas.admin')->with('exito', '¡La cita ha sido modificada y actualizada con éxito!');
     }
 
+    public function crear($servicioId)
+    {
+        $servicio = Servicio::findOrFail($servicioId);
+
+        $horariosDisponibles = session('admin_horarios', [
+            '09:00', '10:00', '11:00', '14:00', '15:00', '16:00'
+        ]);
+
+        return view('citas.crear', compact('servicio', 'horariosDisponibles'));
+    }
+
     public function destruir($id)
     {
         $cita = Cita::findOrFail($id);
