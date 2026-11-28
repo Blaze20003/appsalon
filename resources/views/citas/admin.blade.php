@@ -1,7 +1,17 @@
 @extends('layouts.app')
 
-@section('contenido')
-{{-- Sección 4: Reportes por período/servicio, CSV y Gráfica --}}
+@section('contenido') 
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h4 class="fw-bold mb-0">Panel de Administración — AppSalon</h4>
+        <small class="text-muted">Gestión de citas, métricas, usuarios y reportes</small>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{{ route('servicios.index') }}" class="btn btn-outline-primary btn-sm">
+            Ver catálogo del cliente
+        </a>
+    </div>
+</div>
     <div class="card border-0 shadow-sm p-4 mb-4">
         <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
             <div>
@@ -77,7 +87,13 @@
         <div class="alert alert-danger">{{ session('error') }}</div>
     @endif
 
-    {{-- Tarjetas de métricas --}}
+    @if((int) session('user_admin') === 1)
+    <a href="{{ route('citas.admin') }}" class="btn btn-dark btn-sm">
+        Volver al Panel Admin
+    </a>
+@endif
+
+     
     <div class="row g-3 mb-4">
         <div class="col-md-4">
             <div class="card border-0 shadow-sm p-3">
@@ -99,8 +115,7 @@
         </div>
     </div>
 
-    {{-- Filtros de agenda por día o semana --}}
-    <div class="card border-0 shadow-sm p-4 mb-4">
+     <div class="card border-0 shadow-sm p-4 mb-4">
         <h5 class="fw-bold mb-3">Agenda de Citas</h5>
         <form method="GET" action="{{ route('citas.admin') }}" class="row g-2 mb-3">
             <div class="col-md-4">
@@ -156,8 +171,7 @@
         </div>
     </div>
 
-    {{-- Gestión de usuarios y disponibilidad horaria --}}
-    <div class="row g-4">
+     <div class="row g-4">
         <div class="col-lg-7">
             <div class="card border-0 shadow-sm p-4">
                 <h5 class="fw-bold mb-3">Gestión de Usuarios</h5>
