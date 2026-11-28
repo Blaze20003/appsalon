@@ -52,47 +52,164 @@ class CitaController extends Controller
     }
 
     public function indexAdmin(Request $request)
-{
-    $fechaFiltro = $request->get('fecha', date('Y-m-d'));
-    $vistaAgenda = $request->get('vista', 'dia');
+    {
+        $fechaFiltro = $request->get('fecha', date('Y-m-d'));
+        $vistaAgenda = $request->get('vista', 'dia');
 
-    $inicio = Carbon::parse($fechaFiltro);
-    $fin = $vistaAgenda === 'semana'
-        ? $inicio->copy()->endOfWeek()
-        : $inicio->copy();
+        $inicioBase = Carbon::parse($fechaFiltro);
+        $finBase = $vistaAgenda === 'semana'
+            ? $inicioBase->copy()->endOfWeek()
+            : $inicioBase->copy();
 
-    $citas = Cita::with(['usuario', 'servicios'])
-        ->whereBetween('fecha', [$inicio->toDateString(), $fin->toDateString()])
-        ->orderBy('fecha', 'asc')
-        ->orderBy('hora', 'asc')
-        ->get();
+        $fechaInicio = $request->get('fecha_inicio', $inicioBase->toDateString());
+        $fechaFin = $request->get('fecha_fin', $finBase->toDateString());
+        $servicioId = $request->get('servicio_id');
 
-    $citasHoy = Cita::whereDate('fecha', date('Y-m-d'))->count();
+        $queryCitas = Cita::with(['usuario', 'servicios'])
+            ->whereBetween('fecha', [$fechaInicio, $fechaFin]);
 
-    $ingresosEstimados = Cita::whereBetween('fecha', [$inicio->toDateString(), $fin->toDateString()])
-        ->where(function ($q) {
-            $q->whereNull('estado')->orWhere('estado', '!=', 'Cancelada');
-        })
-        ->sum('total');
+        if (!empty($servicioId)) {
+            $queryCitas->whereHas('servicios', function ($q) use ($servicioId) {
+                $q->where('servicios.id', $servicioId);
+            });
+        }
 
-    $totalClientes = Usuario::where('admin', 0)->count();
-    $usuarios = Usuario::orderBy('id', 'desc')->get();
+        $citas = $queryCitas
+            ->orderBy('fecha', 'asc')
+            ->orderBy('hora', 'asc')
+            ->get();
 
-    $horariosDisponibles = session('admin_horarios', [
-        '09:00', '10:00', '11:00', '14:00', '15:00', '16:00'
-    ]);
+        $citasHoy = Cita::whereDate('fecha', date('Y-m-d'))->count();
 
-    return view('citas.admin', compact(
-        'citas',
-        'fechaFiltro',
-        'vistaAgenda',
-        'citasHoy',
-        'ingresosEstimados',
-        'totalClientes',
-        'usuarios',
-        'horariosDisponibles'
-    ));
-}
+        $citasValidas = $citas->filter(function ($cita) {
+            return is_null($cita->estado) || $cita->estado !== 'Cancelada';
+        });
+
+        $ingresosEstimados = $citasValidas->sum('total');
+        $totalClientes = Usuario::where('admin', 0)->count();
+        $usuarios = Usuario::orderBy('id', 'desc')->get();
+        $servicios = Servicio::orderBy('nombre', 'asc')->get();
+
+        // Datos para la gráfica  
+        $ingresosPorServicio = [];
+        foreach ($servicios as $srv) {
+            $sumaServicio = $citasValidas->filter(function ($cita) use ($srv) {
+                return $cita->relationLoaded('servicios') && $cita->servicios->contains('id', $srv->id);
+            })->sum('total');
+
+            $ingresosPorServicio[] = [
+                'nombre' => $srv->nombre,
+                'total' => (float) $sumaServicio,
+            ];
+        }
+
+        if (collect($ingresosPorServicio)->sum('total') === 0.0 && $ingresosEstimados > 0) {
+            $ingresosPorServicio = [[
+                'nombre' => 'Total Citas Período',
+                'total' => (float) $ingresosEstimados,
+            ]];
+        }
+
+        $horariosDisponibles = session('admin_horarios', [
+            '09:00', '10:00', '11:00', '14:00', '15:00', '16:00'
+        ]);
+
+        return view('citas.admin', compact(
+            'citas',
+            'fechaFiltro',
+            'vistaAgenda',
+            'fechaInicio',
+            'fechaFin',
+            'servicioId',
+            'servicios',
+            'citasHoy',
+            'ingresosEstimados',
+            'ingresosPorServicio',
+            'totalClientes',
+            'usuarios',
+            'horariosDisponibles'
+        ));
+    }
+
+    public function exportarCsv(Request $request)
+    {
+        $fechaInicio = $request->get('fecha_inicio', date('Y-m-d'));
+        $fechaFin = $request->get('fecha_fin', date('Y-m-d'));
+        $servicioId = $request->get('servicio_id');
+
+        $query = Cita::with(['usuario', 'servicios'])
+            ->whereBetween('fecha', [$fechaInicio, $fechaFin]);
+
+        if (!empty($servicioId)) {
+            $query->whereHas('servicios', function ($q) use ($servicioId) {
+                $q->where('servicios.id', $servicioId);
+            });
+        }
+
+        $citas = $query->orderBy('fecha', 'asc')->orderBy('hora', 'asc')->get();
+
+        $fileName = "reporte_citas_{$fechaInicio}_a_{$fechaFin}.csv";
+
+        return response()->streamDownload(function () use ($citas) {
+            $handle = fopen('php://output', 'w');
+            // BOM UTF-8 para que Excel abra acentos y símbolos sin dañarse
+            fprintf($handle, chr(0xEF) . chr(0xBB) . chr(0xBF));
+            fputcsv($handle, ['ID', 'Fecha', 'Hora', 'Cliente', 'Servicios', 'Total (COP)', 'Estado'], ';');
+
+            foreach ($citas as $cita) {
+                $cliente = trim(($cita->usuario->nombre ?? 'Cliente') . ' ' . ($cita->usuario->apellido ?? ''));
+                $nombresServicios = ($cita->relationLoaded('servicios') && $cita->servicios->isNotEmpty())
+                    ? $cita->servicios->pluck('nombre')->join(', ')
+                    : 'General';
+
+                fputcsv($handle, [
+                    $cita->id,
+                    $cita->fecha,
+                    $cita->hora,
+                    $cliente,
+                    $nombresServicios,
+                    $cita->total ?? 0,
+                    $cita->estado ?? 'Pendiente',
+                ], ';');
+            }
+
+            fclose($handle);
+        }, $fileName, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+        ]);
+    }
+
+    public function exportarPdf(Request $request)
+    {
+        $fechaInicio = $request->get('fecha_inicio', date('Y-m-d'));
+        $fechaFin = $request->get('fecha_fin', date('Y-m-d'));
+        $servicioId = $request->get('servicio_id');
+
+        $query = Cita::with(['usuario', 'servicios'])
+            ->whereBetween('fecha', [$fechaInicio, $fechaFin]);
+
+        if (!empty($servicioId)) {
+            $query->whereHas('servicios', function ($q) use ($servicioId) {
+                $q->where('servicios.id', $servicioId);
+            });
+        }
+
+        $citas = $query->orderBy('fecha', 'asc')->orderBy('hora', 'asc')->get();
+
+        $totalIngresos = $citas->filter(function ($cita) {
+            return is_null($cita->estado) || $cita->estado !== 'Cancelada';
+        })->sum('total');
+
+        $servicioSeleccionado = !empty($servicioId) ? Servicio::find($servicioId) : null;
+
+        return view('citas.reporte_pdf', compact(
+            'citas',
+            'fechaInicio',
+            'fechaFin',
+            'totalIngresos',
+            'servicioSeleccionado'
+        ));
+    }
 
     public function guardarDisponibilidad(Request $request)
     {

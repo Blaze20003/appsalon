@@ -1,6 +1,66 @@
 @extends('layouts.app')
 
 @section('contenido')
+{{-- Sección 4: Reportes por período/servicio, CSV y Gráfica --}}
+    <div class="card border-0 shadow-sm p-4 mb-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+            <div>
+                <h5 class="fw-bold mb-0">Reportes y Exportación</h5>
+                <small class="text-muted">Filtra por rango de fechas y servicio, descarga CSV/PDF o revisa la gráfica</small>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="{{ route('admin.reportes.csv', ['fecha_inicio' => $fechaInicio, 'fecha_fin' => $fechaFin, 'servicio_id' => $servicioId]) }}"
+                   class="btn btn-success btn-sm">
+                    Exportar CSV / Excel
+                </a>
+                <a href="{{ route('admin.reportes.pdf', ['fecha_inicio' => $fechaInicio, 'fecha_fin' => $fechaFin, 'servicio_id' => $servicioId]) }}"
+                   class="btn btn-danger btn-sm" target="_blank">
+                    Exportar PDF
+                </a>
+            </div>
+        </div>
+
+        <form method="GET" action="{{ route('citas.admin') }}" class="row g-2 mb-4">
+            <input type="hidden" name="fecha" value="{{ $fechaFiltro }}">
+            <input type="hidden" name="vista" value="{{ $vistaAgenda }}">
+
+            <div class="col-md-3">
+                <label class="form-label small fw-bold mb-1">Desde</label>
+                <input type="date" name="fecha_inicio" value="{{ $fechaInicio }}" class="form-control form-control-sm">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-bold mb-1">Hasta</label>
+                <input type="date" name="fecha_fin" value="{{ $fechaFin }}" class="form-control form-control-sm">
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-bold mb-1">Servicio</label>
+                <select name="servicio_id" class="form-select form-select-sm">
+                    <option value="">Todos los servicios</option>
+                    @foreach($servicios as $srv)
+                        <option value="{{ $srv->id }}" {{ (string) $servicioId === (string) $srv->id ? 'selected' : '' }}>
+                            {{ $srv->nombre }}
+                        </option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="col-md-2 d-flex align-items-end">
+                <button type="submit" class="btn btn-dark btn-sm w-100">Generar</button>
+            </div>
+        </form>
+
+        <div class="row g-4 align-items-center">
+            <div class="col-md-6">
+                <canvas id="graficaIngresosServicio" height="160"></canvas>
+            </div>
+            <div class="col-md-6">
+                <div class="border rounded p-3 bg-light">
+                    <div class="small text-muted">Resumen del período ({{ $fechaInicio }} al {{ $fechaFin }})</div>
+                    <div class="fs-5 fw-bold mt-1">Citas encontradas: {{ $citas->count() }}</div>
+                    <div class="fs-5 fw-bold text-dark">Ingresos del período: $ {{ number_format($ingresosEstimados, 0, ',', '.') }} COP</div>
+                </div>
+            </div>
+        </div>
+    </div>
 <div class="container py-4">
     <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
         <div>
@@ -167,4 +227,36 @@
         </div>
     </div>
 </div>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const ctx = document.getElementById('graficaIngresosServicio');
+        if (!ctx) return;
+
+        const datosGrafica = @json($ingresosPorServicio);
+        const labels = datosGrafica.map(item => item.nombre);
+        const valores = datosGrafica.map(item => item.total);
+
+        new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'Ingresos (COP)',
+                    data: valores,
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: { display: true }
+                },
+                scales: {
+                    y: { beginAtZero: true }
+                }
+            }
+        });
+    });
+</script>
 @endsection

@@ -46,6 +46,8 @@ Route::middleware('admin')->prefix('admin')->group(function () {
 
     Route::patch('/usuarios/{id}/rol', [CitaController::class, 'actualizarUsuario'])->name('admin.usuarios.actualizar');
     Route::post('/disponibilidad', [CitaController::class, 'guardarDisponibilidad'])->name('admin.disponibilidad.guardar');
+    Route::get('/reportes/exportar-csv', [CitaController::class, 'exportarCsv'])->name('admin.reportes.csv');
+    Route::get('/reportes/exportar-pdf', [CitaController::class, 'exportarPdf'])->name('admin.reportes.pdf');
 });
 
 Route::get('/', function () {
